@@ -32,9 +32,9 @@ const Chat = (() => {
         h('div', {}, 'Мектеп', h('b', {}, r.school)),
         h('div', {}, 'Сынып', h('b', {}, r.grade)),
         h('div', {}, 'Мәртебе', h('b', {}, h('span', { class: 'status ' + r.status }, STATUS[r.status])))),
-      r.urgent ? h('div', { style: 'margin-bottom:10px' }, h('span', { class: 'tag-urgent' }, '⚠ ШҰҒЫЛ')) : null,
       h('div', { class: 'desc' }, r.description),
     );
+    if (r.urgent) info.insertBefore(h('div', { style: 'margin-bottom:10px' }, h('span', { class: 'tag-urgent' }, '⚠ ШҰҒЫЛ')), info.lastChild);
     if (role === 'admin') {
       const bar = h('div', { class: 'status-bar' });
       [['new', 'Жаңа'], ['review', 'Қаралуда'], ['resolved', '✓ Қарастырылды']].forEach(([s, t]) => {

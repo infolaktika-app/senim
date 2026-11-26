@@ -16,8 +16,10 @@ function toggleTheme() {
 
 // ---------- Supabase байланысы ----------
 const CFG = window.SENIM_CONFIG || {};
-function getToken() { try { return localStorage.getItem('senim-token'); } catch { return null; } }
-function setToken(t) { try { t ? localStorage.setItem('senim-token', t) : localStorage.removeItem('senim-token'); } catch {} }
+// Әкімші мен оқушы кірісі бөлек сақталады: бір браузерде екеуі араласпас үшін
+const TOKEN_KEY = /admin(\.html)?$/.test(location.pathname) ? 'senim-admin-token' : 'senim-token';
+function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
+function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
 
 async function rpc(fn, args) {
   const url = (CFG.SUPABASE_URL || '').replace(/\/+$/, '');
