@@ -1,0 +1,9 @@
+{
+  "name": "senim",
+  "version": "1.0.0",
+  "description": "Senim — буллингке қарсы анонимді өтініш платформасы",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
