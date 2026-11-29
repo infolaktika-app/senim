@@ -1,7 +1,7 @@
 // Әкімші панелі
 'use strict';
 const $ = id => document.getElementById(id);
-let reports = [], filter = 'all', query = '', timer = null, knownIds = null;
+let reports = [], filter = 'all', query = '', timer = null, knownIds = null, lastStats = null;
 
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
@@ -16,9 +16,9 @@ $('loginForm').onsubmit = async e => {
 $('logoutBtn').onclick = async () => { await api('/api/logout', {}).catch(() => {}); location.reload(); };
 
 $('pwBtn').onclick = async () => {
-  const old = prompt('Қазіргі құпия сөз:'); if (!old) return;
-  const nw = prompt('Жаңа құпия сөз (кемінде 6 таңба):'); if (!nw) return;
-  try { await api('/api/password', { old, new: nw }); toast('Құпия сөз өзгертілді'); }
+  const old = prompt(t('prompt.old')); if (!old) return;
+  const nw = prompt(t('prompt.new')); if (!nw) return;
+  try { await api('/api/password', { old, new: nw }); toast(t('toast.pw')); }
   catch (err) { toast(err.message, 'bad'); }
 };
 
@@ -30,8 +30,9 @@ document.querySelectorAll('#filters button').forEach(b => b.onclick = () => {
 $('search').oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
 
 function renderStats(s) {
+  lastStats = s;
   const box = $('stats'); box.replaceChildren();
-  [['Барлық өтініш', s.total, 'hl'], ['Жаңа', s.new], ['Қаралуда', s.review], ['Қарастырылды', s.resolved], ['⚠ Шұғыл, ашық', s.urgent]]
+  [[t('stat.total'), s.total, 'hl'], [STATUS.new, s.new], [STATUS.review, s.review], [STATUS.resolved, s.resolved], [t('stat.urgent'), s.urgent]]
     .forEach(([l, n, c]) => box.append(h('div', { class: 'card stat tilt ' + (c || '') }, h('div', { class: 'n' }, n), h('div', { class: 'l' }, l))));
   enableTilt(box);
 }
@@ -43,36 +44,44 @@ function render() {
   // Шұғыл және жаңа өтініштер жоғарыда
   list.sort((a, b) => (b.urgent && b.status !== 'resolved') - (a.urgent && a.status !== 'resolved') || b.updatedAt - a.updatedAt);
   if (!list.length) {
-    box.append(h('div', { class: 'card empty' }, h('div', { class: 'big' }, '🕊️'), h('p', {}, reports.length ? 'Бұл сүзгі бойынша өтініш жоқ.' : 'Әзірге бірде-бір өтініш түспеді.')));
+    box.append(h('div', { class: 'card empty' }, h('div', { class: 'big' }, '🕊️'), h('p', {}, t(reports.length ? 'empty.filter' : 'empty.none'))));
     return;
   }
   list.forEach(r => {
     box.append(h('div', { class: 'card item tilt', 'data-tilt': '3', onclick: () => Chat.open(r) },
       h('div', { class: 'ic' }, CATS[r.category].e),
       h('div', {},
-        h('h4', {}, `${r.code} · ${CATS[r.category].t}`, r.urgent ? h('span', { class: 'tag-urgent' }, 'ШҰҒЫЛ') : null),
+        h('h4', {}, `${r.code} · ${CATS[r.category].t}`, r.urgent ? h('span', { class: 'tag-urgent' }, t('tag.urgent')) : null),
         h('p', {}, r.description),
-        h('div', { class: 'meta' }, `🏫 ${r.school} · ${r.grade} · Оқушы ${r.alias} · ${fmtDate(r.createdAt)}`)),
+        h('div', { class: 'meta' }, `🏫 ${r.school} · ${r.grade} · ${t('student')} ${r.alias} · ${fmtDate(r.createdAt)}`)),
       h('div', { class: 'side' },
         h('span', { class: 'status ' + r.status }, STATUS[r.status]),
-        r.unread ? h('span', { class: 'badge' }, '💬 ' + r.unread) : h('span', { style: 'font-size:.78rem;color:var(--muted)' }, r.messageCount ? `💬 ${r.messageCount}` : 'Ашу →'))));
+        r.unread ? h('span', { class: 'badge' }, '💬 ' + r.unread) : h('span', { style: 'font-size:.78rem;color:var(--muted)' }, r.messageCount ? `💬 ${r.messageCount}` : t('open')))));
   });
   enableTilt(box);
 }
 
+let unread = 0;
 async function refresh() {
   try {
     const [d, s] = await Promise.all([api('/api/reports'), api('/api/stats')]);
     if (knownIds) {
       const fresh = d.reports.filter(r => !knownIds.has(r.id));
-      if (fresh.length) toast(`🔔 Жаңа өтініш: ${fresh.length}`);
+      if (fresh.length) toast(t('toast.new', { n: fresh.length }));
     }
     knownIds = new Set(d.reports.map(r => r.id));
     reports = d.reports; render(); renderStats(s);
-    const unread = reports.filter(r => r.status === 'new').length + reports.reduce((a, r) => a + r.unread, 0);
-    document.title = (unread ? `(${unread}) ` : '') + 'Senim — Әкімші панелі';
+    unread = reports.filter(r => r.status === 'new').length + reports.reduce((a, r) => a + r.unread, 0);
+    document.title = (unread ? `(${unread}) ` : '') + t('title.admin');
   } catch (err) { if (err.status === 401) location.reload(); }
 }
+
+// Тіл ауысқанда тізім мен статистиканы қайта сызамыз
+document.addEventListener('langchange', () => {
+  if (lastStats) { render(); renderStats(lastStats); }
+  document.title = (unread ? `(${unread}) ` : '') + t('title.admin');
+  $('loginErr').textContent = '';
+});
 
 function showDash() {
   $('loginView').classList.add('hidden'); $('dashView').classList.remove('hidden');

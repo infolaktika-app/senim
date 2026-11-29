@@ -102,6 +102,19 @@ button { cursor: pointer; }
 .chip-user { font-size: .82rem; color: var(--muted); padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); }
 .chip-user b { color: var(--text); }
 
+.lang-switch {
+  display: inline-flex; padding: 4px; gap: 2px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border); height: 42px; align-items: center;
+}
+.lang-switch button {
+  border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: .74rem; letter-spacing: .04em;
+  height: 32px; padding: 0 10px; border-radius: 10px; transition: background .2s, color .2s;
+}
+.lang-switch button:hover { color: var(--text); }
+.lang-switch button.active {
+  color: #fff; background: linear-gradient(155deg, var(--bordo-3), var(--bordo));
+  box-shadow: 0 3px 0 var(--bordo-deep);
+}
 .icon-btn {
   width: 42px; height: 42px; border-radius: 14px; border: 1px solid var(--border);
   background: var(--surface); display: grid; place-items: center; transition: transform .2s, background .2s;
@@ -352,6 +365,8 @@ footer a { color: var(--bordo-2); }
   .item .side { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }
   .kv { grid-template-columns: 1fr 1fr; }
   .chip-user { display: none; }
+  .top-actions { gap: 6px; }
+  .lang-switch button { padding: 0 8px; }
   .seg { width: 100%; }
   .seg button { flex: 1; justify-content: center; padding: 10px 8px; font-size: .85rem; }
   .toolbar .input { max-width: none; }

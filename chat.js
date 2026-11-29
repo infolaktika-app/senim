@@ -2,7 +2,7 @@
 'use strict';
 
 const Chat = (() => {
-  let current = null, timer = null, role = 'student', onChange = () => {}, lastCount = -1;
+  let current = null, timer = null, role = 'student', onChange = () => {}, lastCount = -1, lastMsgs = [];
   const $ = id => document.getElementById(id);
 
   function init(opts) {
@@ -25,47 +25,46 @@ const Chat = (() => {
 
   function renderInfo(r) {
     $('dTitle').textContent = `${CATS[r.category].e} ${r.code} · ${CATS[r.category].t}`;
-    $('dSub').textContent = `${fmtDate(r.createdAt)}${role === 'admin' ? ' · Оқушы ' + r.alias : ''}`;
+    $('dSub').textContent = `${fmtDate(r.createdAt)}${role === 'admin' ? ' · ' + t('student') + ' ' + r.alias : ''}`;
     const info = $('dInfo'); info.replaceChildren();
     info.append(
       h('div', { class: 'kv' },
-        h('div', {}, 'Мектеп', h('b', {}, r.school)),
-        h('div', {}, 'Сынып', h('b', {}, r.grade)),
-        h('div', {}, 'Мәртебе', h('b', {}, h('span', { class: 'status ' + r.status }, STATUS[r.status])))),
+        h('div', {}, t('kv.school'), h('b', {}, r.school)),
+        h('div', {}, t('kv.grade'), h('b', {}, r.grade)),
+        h('div', {}, t('kv.status'), h('b', {}, h('span', { class: 'status ' + r.status }, STATUS[r.status])))),
       h('div', { class: 'desc' }, r.description),
     );
-    if (r.urgent) info.insertBefore(h('div', { style: 'margin-bottom:10px' }, h('span', { class: 'tag-urgent' }, '⚠ ШҰҒЫЛ')), info.lastChild);
+    if (r.urgent) info.insertBefore(h('div', { style: 'margin-bottom:10px' }, h('span', { class: 'tag-urgent' }, '⚠ ' + t('tag.urgent'))), info.lastChild);
     if (role === 'admin') {
       const bar = h('div', { class: 'status-bar' });
-      [['new', 'Жаңа'], ['review', 'Қаралуда'], ['resolved', '✓ Қарастырылды']].forEach(([s, t]) => {
+      [['new', STATUS.new], ['review', STATUS.review], ['resolved', t('btn.resolved')]].forEach(([s, label]) => {
         bar.append(h('button', {
           'data-s': s, class: r.status === s ? 'active' : '',
           onclick: async () => {
             if (s === r.status) return;
-            if (s === 'resolved' && !confirm('Өтініш қарастырылып, шара қолданылды деп белгіленсін бе?')) return;
-            try { await api(`/api/reports/${r.id}/status`, { status: s }); toast('Мәртебе жаңартылды'); await load(true); onChange(); }
+            if (s === 'resolved' && !confirm(t('confirm.resolve'))) return;
+            try { await api(`/api/reports/${r.id}/status`, { status: s }); toast(t('toast.status')); await load(true); onChange(); }
             catch (err) { toast(err.message, 'bad'); }
           },
-        }, t));
+        }, label));
       });
-      info.append(h('div', { style: 'font-size:.8rem;color:var(--muted);margin-top:14px' }, 'Мәртебені белгілеу:'), bar);
+      info.append(h('div', { style: 'font-size:.8rem;color:var(--muted);margin-top:14px' }, t('mark')), bar);
     }
   }
 
   function renderMessages(msgs) {
+    lastMsgs = msgs;
     const chat = $('chat');
     const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
     chat.replaceChildren();
     const me = role === 'admin' ? 'admin' : 'student';
     if (!msgs.length) {
-      chat.append(h('div', { class: 'msg sys' }, role === 'admin'
-        ? 'Әзірге хабарлама жоқ. Қосымша сұрақ қою үшін оқушыға жазыңыз — ол сіздің кім екеніңізді, ал сіз оның кім екенін көрмейсіз.'
-        : 'Маман қосымша сұрақ қойса, осында көресің. Өзің де бірдеңе қосқың келсе, жаза бер.'));
+      chat.append(h('div', { class: 'msg sys' }, t(role === 'admin' ? 'chat.emptyAdmin' : 'chat.emptyStudent')));
     }
     msgs.forEach(m => {
-      if (m.from === 'system') return chat.append(h('div', { class: 'msg sys' }, '• ' + m.text + ' · ' + fmtDate(m.createdAt)));
+      if (m.from === 'system') return chat.append(h('div', { class: 'msg sys' }, '• ' + trSystem(m.text) + ' · ' + fmtDate(m.createdAt)));
       const mine = m.from === me;
-      const who = mine ? null : (m.from === 'admin' ? 'Маман' : 'Оқушы ' + (current?.alias || ''));
+      const who = mine ? null : (m.from === 'admin' ? t('specialist') : t('student') + ' ' + (current?.alias || ''));
       chat.append(h('div', { class: 'msg ' + (mine ? 'me' : 'them') },
         who ? h('span', { class: 'who' }, who) : null, m.text, h('time', {}, fmtDate(m.createdAt))));
     });
@@ -102,6 +101,9 @@ const Chat = (() => {
     document.body.style.overflow = '';
     onChange();
   }
+
+  // Тіл ауысқанда ашық панельді қайта сызамыз
+  document.addEventListener('langchange', () => { if (current) { renderInfo(current); renderMessages(lastMsgs); } });
 
   return { init, open, close };
 })();

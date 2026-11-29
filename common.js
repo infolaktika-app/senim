@@ -24,32 +24,32 @@ function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStora
 async function rpc(fn, args) {
   const url = (CFG.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = CFG.SUPABASE_KEY || '';
-  if (!url || !key || url.includes('СІЗДІҢ')) throw new Error('config.js файлына Supabase сілтемесі мен кілтін жазыңыз');
+  if (!url || !key || url.includes('СІЗДІҢ')) throw new Error(t('e.config'));
   const headers = { 'Content-Type': 'application/json', apikey: key };
   if (key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + key;
   let res;
   try { res = await fetch(url + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(args) }); }
-  catch { throw new Error('Байланыс жоқ. Интернетті тексеріңіз'); }
+  catch { throw new Error(t('e.network')); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = data.message || 'Қате орын алды';
-    const e = new Error(msg === 'unauthorized' ? 'Алдымен кіріңіз' : msg);
+    const msg = data.message || t('e.generic');
+    const e = new Error(msg === 'unauthorized' ? t('e.auth') : trServer(msg));
     if (msg === 'unauthorized') { e.status = 401; setToken(null); }
     throw e;
   }
-  if (data && data.error) throw new Error(data.error);
+  if (data && data.error) throw new Error(trServer(data.error));
   return data;
 }
 
 // Беттер бұрынғы API жолдарын қолданады — оларды Supabase функцияларына аударамыз
 async function api(path, body) {
-  const t = getToken();
+  const tok = getToken();
   const m = path.match(/^\/api\/reports\/([0-9a-f-]+)\/(messages|status)$/);
   if (m) {
-    if (m[2] === 'status') return rpc('senim_set_status', { p_token: t, p_report: m[1], p_status: body.status });
+    if (m[2] === 'status') return rpc('senim_set_status', { p_token: tok, p_report: m[1], p_status: body.status });
     return body === undefined
-      ? rpc('senim_get_messages', { p_token: t, p_report: m[1] })
-      : rpc('senim_send_message', { p_token: t, p_report: m[1], p_text: body.text });
+      ? rpc('senim_get_messages', { p_token: tok, p_report: m[1] })
+      : rpc('senim_send_message', { p_token: tok, p_report: m[1], p_text: body.text });
   }
   switch (path) {
     case '/api/register': {
@@ -61,17 +61,17 @@ async function api(path, body) {
       setToken(d.token); return d;
     }
     case '/api/logout':
-      try { if (t) await rpc('senim_logout', { p_token: t }); } finally { setToken(null); }
+      try { if (tok) await rpc('senim_logout', { p_token: tok }); } finally { setToken(null); }
       return { ok: true };
     case '/api/me':
-      if (!t) { const e = new Error('Кірмегенсіз'); e.status = 401; throw e; }
-      return rpc('senim_me', { p_token: t });
-    case '/api/password': return rpc('senim_change_password', { p_token: t, p_old: body.old, p_new: body.new });
-    case '/api/stats': return rpc('senim_stats', { p_token: t });
+      if (!tok) { const e = new Error(t('e.auth')); e.status = 401; throw e; }
+      return rpc('senim_me', { p_token: tok });
+    case '/api/password': return rpc('senim_change_password', { p_token: tok, p_old: body.old, p_new: body.new });
+    case '/api/stats': return rpc('senim_stats', { p_token: tok });
     case '/api/reports':
       return body === undefined
-        ? rpc('senim_list_reports', { p_token: t })
-        : rpc('senim_create_report', { p_token: t, p_school: body.school, p_grade: body.grade, p_category: body.category, p_description: body.description, p_urgent: !!body.urgent });
+        ? rpc('senim_list_reports', { p_token: tok })
+        : rpc('senim_create_report', { p_token: tok, p_school: body.school, p_grade: body.grade, p_category: body.category, p_description: body.description, p_urgent: !!body.urgent });
   }
   throw new Error('Белгісіз сұрау');
 }
@@ -99,22 +99,19 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
-const CATS = {
-  bullying: { e: '😣', t: 'Буллинг / қорлау' },
-  cyber: { e: '📱', t: 'Кибербуллинг' },
-  violence: { e: '✋', t: 'Төбелес / зорлық' },
-  theft: { e: '🎒', t: 'Ұрлық' },
-  extortion: { e: '💰', t: 'Ақша талап ету' },
-  other: { e: '❓', t: 'Басқа' },
-};
-const STATUS = { new: 'Жаңа', review: 'Қаралуда', resolved: 'Қарастырылды' };
+// Аттары таңдалған тілге қарай алынады (i18n.js)
+const CATS = {};
+[['bullying', '😣'], ['cyber', '📱'], ['violence', '✋'], ['theft', '🎒'], ['extortion', '💰'], ['other', '❓']]
+  .forEach(([k, e]) => { CATS[k] = { e, get t() { return t('cat.' + k); } }; });
+const STATUS = {};
+['new', 'review', 'resolved'].forEach(k => Object.defineProperty(STATUS, k, { get: () => t('st.' + k), enumerable: true }));
 
 function fmtDate(ts) {
   const d = new Date(ts);
   const pad = n => String(n).padStart(2, '0');
   const today = new Date();
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (d.toDateString() === today.toDateString()) return 'Бүгін, ' + time;
+  if (d.toDateString() === today.toDateString()) return t('date.today') + ', ' + time;
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${time}`;
 }
 

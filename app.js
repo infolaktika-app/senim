@@ -8,11 +8,9 @@ function setMode(m) {
   mode = m;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === m));
   $('pw2Field').classList.toggle('hidden', m === 'login');
-  $('authBtn').textContent = m === 'login' ? 'Кіру' : 'Тіркелу';
+  $('authBtn').textContent = t(m === 'login' ? 'tab.login' : 'tab.register');
   $('password').autocomplete = m === 'login' ? 'current-password' : 'new-password';
-  $('authNote').innerHTML = m === 'login'
-    ? 'Тіркелу кезінде ойлап тапқан логин мен құпия сөзіңді енгіз.'
-    : 'Логинге атыңды, фамилияңды немесе сыныбыңды жазба. Ойдан шығарылған сөз қолдан, мысалы: <b>kokjiek27</b>';
+  $('authNote').innerHTML = t(m === 'login' ? 'note.login' : 'note.register');
   $('authErr').textContent = '';
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setMode(b.dataset.tab));
@@ -20,11 +18,11 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setMode
 $('authForm').onsubmit = async e => {
   e.preventDefault();
   const login = $('login').value.trim(), password = $('password').value;
-  if (mode === 'register' && password !== $('password2').value) return ($('authErr').textContent = 'Құпия сөздер сәйкес емес');
+  if (mode === 'register' && password !== $('password2').value) return ($('authErr').textContent = t('err.pwMismatch'));
   $('authBtn').disabled = true;
   try {
     const d = await api('/api/' + mode, mode === 'login' ? { login, password, role: 'student' } : { login, password });
-    if (mode === 'register') toast('Тіркелдің! Логин мен құпия сөзді ұмытпа — оларды қалпына келтіру мүмкін емес.');
+    if (mode === 'register') toast(t('toast.registered'));
     showApp(d.user);
   } catch (err) { $('authErr').textContent = err.message; }
   finally { $('authBtn').disabled = false; }
@@ -34,12 +32,16 @@ $('logoutBtn').onclick = async () => { await api('/api/logout', {}).catch(() => 
 
 // ---------- Сауалнама ----------
 const catsBox = $('cats');
-Object.entries(CATS).forEach(([k, v]) => {
-  catsBox.append(h('button', { type: 'button', class: 'cat', 'data-k': k, onclick: () => {
-    category = k; catsBox.querySelectorAll('.cat').forEach(c => c.classList.toggle('active', c.dataset.k === k));
-    $('formErr').textContent = '';
-  } }, h('span', { class: 'e' }, v.e), v.t));
-});
+function renderCats() {
+  catsBox.replaceChildren();
+  Object.entries(CATS).forEach(([k, v]) => {
+    catsBox.append(h('button', { type: 'button', class: 'cat' + (category === k ? ' active' : ''), 'data-k': k, onclick: () => {
+      category = k; catsBox.querySelectorAll('.cat').forEach(c => c.classList.toggle('active', c.dataset.k === k));
+      $('formErr').textContent = '';
+    } }, h('span', { class: 'e' }, v.e), v.t));
+  });
+}
+renderCats();
 $('desc').oninput = () => { $('descCount').textContent = $('desc').value.length; };
 
 function showStep(n) {
@@ -47,23 +49,23 @@ function showStep(n) {
   document.querySelectorAll('.step').forEach(s => s.classList.toggle('hidden', Number(s.dataset.step) !== n));
   document.querySelectorAll('.steps span').forEach((s, i) => s.classList.toggle('on', i < n));
   $('prevBtn').style.visibility = n > 1 ? 'visible' : 'hidden';
-  $('nextBtn').textContent = n === 3 ? 'Жіберу ➤' : 'Әрі қарай →';
+  $('nextBtn').textContent = t(n === 3 ? 'btn.submit' : 'btn.next');
   $('formErr').textContent = '';
 }
 $('prevBtn').onclick = () => showStep(step - 1);
 $('nextBtn').onclick = async () => {
   const err = $('formErr');
   if (step === 1) {
-    if (!$('school').value.trim()) return (err.textContent = 'Мектепті жазыңыз');
-    if (!$('grade').value.trim()) return (err.textContent = 'Сыныпты жазыңыз');
+    if (!$('school').value.trim()) return (err.textContent = t('err.school'));
+    if (!$('grade').value.trim()) return (err.textContent = t('err.grade'));
     return showStep(2);
   }
   if (step === 2) {
-    if (!category) return (err.textContent = 'Жағдай түрін таңдаңыз');
+    if (!category) return (err.textContent = t('err.cat'));
     return showStep(3);
   }
   const description = $('desc').value.trim();
-  if (description.length < 10) return (err.textContent = 'Жағдайды толығырақ сипаттаңыз (кемінде 10 таңба)');
+  if (description.length < 10) return (err.textContent = t('err.desc'));
   $('nextBtn').disabled = true;
   try {
     const d = await api('/api/reports', { school: $('school').value, grade: $('grade').value, category, description, urgent: $('urgent').checked });
@@ -97,20 +99,20 @@ function renderList() {
   const unread = reports.reduce((s, r) => s + r.unread, 0);
   $('unreadBadge').textContent = unread; $('unreadBadge').classList.toggle('hidden', !unread);
   if (!reports.length) {
-    box.append(h('div', { class: 'card empty' }, h('div', { class: 'big' }, '📭'), h('p', {}, 'Сенде әзірге өтініш жоқ.'),
-      h('button', { class: 'btn btn-primary', style: 'margin-top:14px', onclick: () => setView('report') }, 'Хабарлау')));
+    box.append(h('div', { class: 'card empty' }, h('div', { class: 'big' }, '📭'), h('p', {}, t('list.empty')),
+      h('button', { class: 'btn btn-primary', style: 'margin-top:14px', onclick: () => setView('report') }, t('list.report'))));
     return;
   }
   reports.forEach(r => {
     box.append(h('div', { class: 'card item tilt', 'data-tilt': '3', onclick: () => Chat.open(r) },
       h('div', { class: 'ic' }, CATS[r.category].e),
       h('div', {},
-        h('h4', {}, `${r.code} · ${CATS[r.category].t}`, r.urgent ? h('span', { class: 'tag-urgent' }, 'ШҰҒЫЛ') : null),
+        h('h4', {}, `${r.code} · ${CATS[r.category].t}`, r.urgent ? h('span', { class: 'tag-urgent' }, t('tag.urgent')) : null),
         h('p', {}, r.description),
         h('div', { class: 'meta' }, `${r.school}, ${r.grade} · ${fmtDate(r.createdAt)}`)),
       h('div', { class: 'side' },
         h('span', { class: 'status ' + r.status }, STATUS[r.status]),
-        r.unread ? h('span', { class: 'badge' }, '💬 ' + r.unread) : h('span', { style: 'font-size:.78rem;color:var(--muted)' }, r.messageCount ? `💬 ${r.messageCount}` : 'Чат →'))));
+        r.unread ? h('span', { class: 'badge' }, '💬 ' + r.unread) : h('span', { style: 'font-size:.78rem;color:var(--muted)' }, r.messageCount ? `💬 ${r.messageCount}` : t('chat.open')))));
   });
   enableTilt(box);
 }
@@ -130,6 +132,13 @@ function showApp(user) {
   loadReports(); clearInterval(listTimer); listTimer = setInterval(loadReports, 15000);
   enableTilt();
 }
+
+// Тіл ауысқанда динамикалық бөліктерді қайта сызамыз
+document.addEventListener('langchange', () => {
+  const e1 = $('authErr').textContent, e2 = $('formErr').textContent;
+  setMode(mode); renderCats(); showStep(step); renderList();
+  if (e1) $('authErr').textContent = ''; if (e2) $('formErr').textContent = '';
+});
 
 (async () => {
   try {
